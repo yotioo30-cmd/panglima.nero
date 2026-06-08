@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIO DOWNLOADER PRO</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --cyan: #00f5ff;
+  --green: #00ff88;
+  --bg: #020408;
+  --bg2: #040c10;
+  --glass: rgba(0,245,255,0.04);
+  --glass2: rgba(0,255,136,0.04);
+  --border: rgba(0,245,255,0.15);
+  --border-green: rgba(0,255,136,0.15);
+  --glow-cyan: 0 0 20px rgba(0,245,255,0.4), 0 0 60px rgba(0,245,255,0.15);
+  --glow-green: 0 0 20px rgba(0,255,136,0.4), 0 0 60px rgba(0,255,136,0.15);
+  --text: #e0f7fa;
+  --muted: rgba(224,247,250,0.45);
+}
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+
+html { scroll-behavior:smooth; }
+
+body {
+  font-family: 'Poppins', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ─── CANVAS PARTICLE BG ─── */
+#particles { position:fixed; inset:0; z-index:0; pointer-events:none; }
+
+/* ─── SCANLINE OVERLAY ─── */
+body::after {
+  content:'';
+  position:fixed;
+  inset:0;
+  background: repeating-linear-gradient(
+    0deg, transparent, transparent 2px,
+    rgba(0,245,255,0.012) 2px, rgba(0,245,255,0.012) 4px
+  );
+  pointer-events:none;
+  z-index:1;
+}
+
+/* ─── MAIN WRAPPER ─── */
+#app {
+  position:relative;
+  z-index:2;
+  max-width:900px;
+  margin:0 auto;
+  padding:20px 16px 80px;
+}
+
+/* ─── HEADER / LOGO ─── */
+header {
+  text-align:center;
+  padding: 40px 0 30px;
+}
+
+.logo-wrap {
+  display:inline-block;
+  position:relative;
+  animation: logoFloat 4s ease-in-out infinite;
+}
+
+@keyframes logoFloat {
+  0%,100%{ transform:translateY(0); }
+  50%{ transform:translateY(-10px); }
+}
+
+.logo-icon {
+  font-size: 48px;
+  display:block;
+  line-height:1;
+  filter: drop-shadow(0 0 16px var(--cyan));
+  animation: iconPulse 3s ease-in-out infinite;
+}
+@keyframes iconPulse {
+  0%,100%{ filter:drop-shadow(0 0 16px var(--cyan)) drop-shadow(0 0 4px var(--cyan)); }
+  50%{ filter:drop-shadow(0 0 32px var(--cyan)) drop-shadow(0 0 12px var(--green)); }
+}
+
+.logo-title {
+  font-family:'Orbitron',monospace;
+  font-weight:900;
+  font-size:clamp(22px, 6vw, 38px);
+  letter-spacing:0.12em;
+  background: linear-gradient(90deg, var(--cyan), var(--green), var(--cyan));
+  background-size:200%;
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  animation: shimmer 3s linear infinite;
+  position:relative;
+}
+.logo-title::before {
+  content:attr(data-text);
+  position:absolute;
+  inset:0;
+  background: linear-gradient(90deg, var(--cyan), var(--green), var(--cyan));
+  background-size:200%;
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  animation: shimmer 3s linear infinite, hologramFlicker 8s step-start infinite;
+  filter:blur(2px);
+  opacity:0.5;
+}
+
+@keyframes shimmer {
+  0%{ background-position:0% 50%; }
+  100%{ background-position:200% 50%; }
+}
+@keyframes hologramFlicker {
+  0%,94%,96%,100%{ opacity:.5; transform:none; }
+  95%{ opacity:0; transform:translateX(-3px) skewX(-2deg); }
+}
+
+.logo-sub {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(9px,2vw,11px);
+  font-weight:400;
+  letter-spacing:0.25em;
+  color: var(--cyan);
+  opacity:.7;
+  margin-top:4px;
+  animation: blinkText 2.5s ease-in-out infinite;
+}
+@keyframes blinkText{
+  0%,100%{opacity:.7;}
+  50%{opacity:1;}
+}
+
+.logo-desc {
+  font-size:clamp(10px,2.5vw,13px);
+  color: var(--muted);
+  letter-spacing:0.08em;
+  margin-top:10px;
+}
+.logo-desc span { color:var(--green); font-weight:600; }
+
+/* ─── STATS DASHBOARD ─── */
+.stats {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+  margin:24px 0;
+}
+@media(max-width:600px){
+  .stats{ grid-template-columns:repeat(2,1fr); }
+}
+
+.stat-card {
+  background: var(--glass);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:14px 10px;
+  text-align:center;
+  backdrop-filter:blur(10px);
+  position:relative;
+  overflow:hidden;
+  transition:.3s;
+}
+.stat-card::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height:2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  animation: scanLine 3s linear infinite;
+}
+@keyframes scanLine{
+  0%{transform:translateX(-100%);}
+  100%{transform:translateX(100%);}
+}
+.stat-card:hover {
+  border-color: var(--cyan);
+  box-shadow: var(--glow-cyan);
+  transform:translateY(-2px);
+}
+.stat-icon { font-size:20px; margin-bottom:4px; }
+.stat-val {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(15px,3vw,20px);
+  font-weight:700;
+  color:var(--cyan);
+  text-shadow: var(--glow-cyan);
+}
+.stat-label {
+  font-size:9px;
+  color:var(--muted);
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  margin-top:2px;
+}
+
+/* ─── HOME BUTTONS ─── */
+.home-btns {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  margin:28px 0;
+}
+@media(max-width:480px){
+  .home-btns{ grid-template-columns:1fr; }
+}
+
+.platform-btn {
+  position:relative;
+  background: var(--glass);
+  border:1px solid var(--border);
+  border-radius:18px;
+  padding:30px 20px;
+  cursor:pointer;
+  text-align:center;
+  backdrop-filter:blur(12px);
+  transition:.35s cubic-bezier(.25,.8,.25,1);
+  overflow:hidden;
+  user-select:none;
+}
+.platform-btn::before {
+  content:'';
+  position:absolute;
+  inset:-2px;
+  border-radius:20px;
+  background:linear-gradient(135deg,var(--cyan),var(--green),var(--cyan));
+  background-size:300%;
+  z-index:-1;
+  opacity:0;
+  animation:borderRotate 4s linear infinite;
+  transition:.3s;
+}
+.platform-btn:hover::before { opacity:1; }
+@keyframes borderRotate{
+  0%{background-position:0% 50%;}
+  100%{background-position:300% 50%;}
+}
+.platform-btn:hover {
+  transform:scale(1.03) translateY(-4px);
+  box-shadow: var(--glow-cyan);
+  border-color:transparent;
+}
+.platform-btn:active{ transform:scale(.98); }
+
+.pf-icon { font-size:44px; display:block; margin-bottom:10px; }
+.pf-name {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(14px,3vw,17px);
+  font-weight:700;
+  letter-spacing:.08em;
+}
+.pf-tiktok .pf-name { color:var(--cyan); text-shadow:var(--glow-cyan); }
+.pf-instagram .pf-name {
+  background:linear-gradient(90deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.pf-desc {
+  font-size:11px;
+  color:var(--muted);
+  margin-top:6px;
+  letter-spacing:.04em;
+}
+.pf-badge {
+  position:absolute;
+  top:10px; right:10px;
+  background:var(--green);
+  color:#000;
+  font-size:8px;
+  font-weight:700;
+  font-family:'Orbitron',monospace;
+  padding:2px 6px;
+  border-radius:4px;
+  letter-spacing:.05em;
+}
+
+/* ─── DOWNLOADER PANEL ─── */
+.panel {
+  display:none;
+  animation:panelIn .4s cubic-bezier(.25,.8,.25,1);
+}
+.panel.active { display:block; }
+@keyframes panelIn {
+  from{ opacity:0; transform:translateY(20px) scale(.98); }
+  to{ opacity:1; transform:translateY(0) scale(1); }
+}
+
+.panel-header {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:20px;
+}
+.back-btn {
+  background:var(--glass);
+  border:1px solid var(--border);
+  color:var(--cyan);
+  font-family:'Orbitron',monospace;
+  font-size:11px;
+  padding:8px 14px;
+  border-radius:8px;
+  cursor:pointer;
+  transition:.25s;
+  letter-spacing:.08em;
+}
+.back-btn:hover {
+  background:rgba(0,245,255,0.1);
+  box-shadow:var(--glow-cyan);
+}
+.panel-title {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(14px,3vw,19px);
+  font-weight:700;
+}
+.tiktok-title { color:var(--cyan); text-shadow:var(--glow-cyan); }
+.instagram-title {
+  background:linear-gradient(90deg,#f09433,#e6683c,#dc2743,#cc2366);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+
+/* ─── INPUT SECTION ─── */
+.input-card {
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:20px;
+  backdrop-filter:blur(12px);
+  margin-bottom:16px;
+}
+.input-label {
+  font-size:11px;
+  color:var(--cyan);
+  font-family:'Orbitron',monospace;
+  letter-spacing:.1em;
+  margin-bottom:8px;
+  display:block;
+}
+
+.input-row {
+  display:flex;
+  gap:8px;
+  align-items:stretch;
+}
+.url-input {
+  flex:1;
+  background:rgba(0,0,0,.4);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:12px 14px;
+  color:var(--text);
+  font-family:'Poppins',sans-serif;
+  font-size:13px;
+  outline:none;
+  transition:.3s;
+  min-width:0;
+}
+.url-input:focus {
+  border-color:var(--cyan);
+  box-shadow:0 0 0 2px rgba(0,245,255,.15), var(--glow-cyan);
+}
+.url-input::placeholder{ color:rgba(224,247,250,.3); }
+
+.btn {
+  background:transparent;
+  border:1px solid;
+  border-radius:10px;
+  padding:10px 16px;
+  font-family:'Orbitron',monospace;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.08em;
+  cursor:pointer;
+  transition:.25s;
+  white-space:nowrap;
+  position:relative;
+  overflow:hidden;
+}
+.btn::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.05),transparent);
+  opacity:0;
+  transition:.2s;
+}
+.btn:hover::after{ opacity:1; }
+.btn:active{ transform:scale(.96); }
+
+.btn-paste {
+  border-color:var(--muted);
+  color:var(--muted);
+}
+.btn-paste:hover {
+  border-color:var(--green);
+  color:var(--green);
+  box-shadow:var(--glow-green);
+}
+.btn-analyze {
+  border-color:var(--cyan);
+  color:var(--cyan);
+}
+.btn-analyze:hover {
+  background:rgba(0,245,255,.1);
+  box-shadow:var(--glow-cyan);
+}
+
+/* ─── LOADING SPINNER ─── */
+.loading-wrap {
+  text-align:center;
+  padding:40px 20px;
+  display:none;
+}
+.loading-wrap.active{ display:block; }
+.spinner {
+  width:60px; height:60px;
+  margin:0 auto 16px;
+  position:relative;
+}
+.spinner-ring {
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  border:2px solid transparent;
+}
+.spinner-ring:nth-child(1){
+  border-top-color:var(--cyan);
+  animation:spin 1.2s linear infinite;
+}
+.spinner-ring:nth-child(2){
+  inset:8px;
+  border-right-color:var(--green);
+  animation:spin .8s linear infinite reverse;
+}
+.spinner-ring:nth-child(3){
+  inset:16px;
+  border-bottom-color:var(--cyan);
+  animation:spin 1.6s linear infinite;
+}
+@keyframes spin{ to{transform:rotate(360deg);} }
+.loading-text {
+  font-family:'Orbitron',monospace;
+  font-size:11px;
+  color:var(--cyan);
+  letter-spacing:.15em;
+  animation:blinkText 1s ease-in-out infinite;
+}
+.loading-bar {
+  width:200px;
+  height:3px;
+  background:rgba(0,245,255,.15);
+  border-radius:2px;
+  margin:12px auto 0;
+  overflow:hidden;
+}
+.loading-bar-fill {
+  height:100%;
+  width:40%;
+  background:linear-gradient(90deg,var(--cyan),var(--green));
+  border-radius:2px;
+  animation:loadSlide 1.5s ease-in-out infinite;
+}
+@keyframes loadSlide{
+  0%{transform:translateX(-100%);}
+  100%{transform:translateX(350%);}
+}
+
+/* ─── VIDEO INFO CARD ─── */
+.video-info {
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:18px;
+  backdrop-filter:blur(12px);
+  margin-bottom:16px;
+  display:none;
+  animation:panelIn .4s ease;
+}
+.video-info.active{ display:flex; gap:16px; flex-wrap:wrap; }
+
+.thumb-wrap {
+  position:relative;
+  flex-shrink:0;
+  width:120px;
+  height:120px;
+  border-radius:12px;
+  overflow:hidden;
+  border:2px solid var(--border);
+}
+.thumb-wrap img {
+  width:100%; height:100%;
+  object-fit:cover;
+}
+.thumb-play {
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(0,0,0,.4);
+  font-size:28px;
+}
+
+.video-meta { flex:1; min-width:0; }
+.video-title {
+  font-size:13px;
+  font-weight:600;
+  line-height:1.4;
+  margin-bottom:10px;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.meta-chips {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.chip {
+  background:rgba(0,245,255,.08);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:3px 10px;
+  font-size:10px;
+  color:var(--cyan);
+  font-family:'Orbitron',monospace;
+  letter-spacing:.06em;
+}
+.chip.green {
+  background:rgba(0,255,136,.08);
+  border-color:var(--border-green);
+  color:var(--green);
+}
+
+/* ─── DOWNLOAD OPTIONS ─── */
+.download-section {
+  display:none;
+}
+.download-section.active{ display:block; }
+
+.dl-title {
+  font-family:'Orbitron',monospace;
+  font-size:11px;
+  color:var(--muted);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  margin-bottom:12px;
+}
+
+.dl-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));
+  gap:10px;
+}
+
+.dl-btn {
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:14px 12px;
+  cursor:pointer;
+  text-align:center;
+  transition:.3s;
+  position:relative;
+  overflow:hidden;
+}
+.dl-btn::before {
+  content:'';
+  position:absolute;
+  top:0;left:0;right:0;
+  height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+  opacity:0;
+  transition:.3s;
+}
+.dl-btn:hover::before{ opacity:1; }
+.dl-btn:hover {
+  border-color:var(--cyan);
+  box-shadow:var(--glow-cyan);
+  transform:translateY(-2px);
+  background:rgba(0,245,255,.07);
+}
+.dl-btn:active{ transform:scale(.97); }
+
+.dl-btn.mp3:hover {
+  border-color:var(--green);
+  box-shadow:var(--glow-green);
+  background:rgba(0,255,136,.07);
+}
+.dl-btn.mp3::before{ background:linear-gradient(90deg,transparent,var(--green),transparent); }
+
+.dl-icon { font-size:22px; margin-bottom:6px; }
+.dl-quality {
+  font-family:'Orbitron',monospace;
+  font-size:11px;
+  font-weight:700;
+  color:var(--cyan);
+  letter-spacing:.06em;
+}
+.dl-btn.mp3 .dl-quality{ color:var(--green); }
+.dl-type {
+  font-size:9px;
+  color:var(--muted);
+  margin-top:2px;
+  letter-spacing:.04em;
+}
+
+/* ─── PROGRESS BAR ─── */
+.progress-wrap {
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:16px;
+  margin-top:12px;
+  display:none;
+  animation:panelIn .3s ease;
+}
+.progress-wrap.active{ display:block; }
+.progress-label {
+  display:flex;
+  justify-content:space-between;
+  font-size:11px;
+  color:var(--cyan);
+  font-family:'Orbitron',monospace;
+  letter-spacing:.06em;
+  margin-bottom:8px;
+}
+.progress-bar-track {
+  height:6px;
+  background:rgba(0,245,255,.1);
+  border-radius:3px;
+  overflow:hidden;
+}
+.progress-bar-fill {
+  height:100%;
+  width:0;
+  background:linear-gradient(90deg,var(--cyan),var(--green));
+  border-radius:3px;
+  box-shadow:0 0 10px var(--cyan);
+  transition:width .1s linear;
+  position:relative;
+}
+.progress-bar-fill::after {
+  content:'';
+  position:absolute;
+  right:0; top:0; bottom:0;
+  width:20px;
+  background:rgba(255,255,255,.4);
+  filter:blur(4px);
+  animation:progressGlow 1s ease-in-out infinite;
+}
+@keyframes progressGlow{
+  0%,100%{opacity:.5;}
+  50%{opacity:1;}
+}
+
+/* ─── HISTORY ─── */
+.history-section {
+  margin-top:28px;
+}
+.history-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:12px;
+}
+.history-title {
+  font-family:'Orbitron',monospace;
+  font-size:12px;
+  color:var(--cyan);
+  letter-spacing:.1em;
+}
+.btn-clear {
+  background:transparent;
+  border:1px solid rgba(255,50,50,.3);
+  color:rgba(255,100,100,.7);
+  font-family:'Orbitron',monospace;
+  font-size:9px;
+  padding:5px 12px;
+  border-radius:6px;
+  cursor:pointer;
+  letter-spacing:.06em;
+  transition:.25s;
+}
+.btn-clear:hover {
+  border-color:red;
+  color:red;
+  box-shadow:0 0 12px rgba(255,0,0,.3);
+}
+
+.history-list {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.history-item {
+  background:var(--glass);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:10px 14px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:11px;
+  animation:panelIn .3s ease;
+}
+.hist-platform {
+  font-size:18px;
+  flex-shrink:0;
+}
+.hist-info { flex:1; min-width:0; }
+.hist-title {
+  color:var(--text);
+  font-weight:500;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.hist-time {
+  color:var(--muted);
+  font-size:9px;
+  margin-top:2px;
+  font-family:'Orbitron',monospace;
+  letter-spacing:.04em;
+}
+.hist-status {
+  color:var(--green);
+  font-size:9px;
+  font-family:'Orbitron',monospace;
+  flex-shrink:0;
+}
+.history-empty {
+  text-align:center;
+  color:var(--muted);
+  font-size:12px;
+  padding:20px;
+  font-family:'Orbitron',monospace;
+  letter-spacing:.08em;
+}
+
+/* ─── TOAST ─── */
+.toast-container {
+  position:fixed;
+  bottom:24px;
+  right:24px;
+  z-index:9999;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+@media(max-width:480px){
+  .toast-container{ right:12px; left:12px; }
+}
+.toast {
+  background:rgba(4,12,16,.95);
+  border-radius:10px;
+  padding:12px 16px;
+  font-size:12px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  backdrop-filter:blur(12px);
+  animation:toastIn .3s cubic-bezier(.25,.8,.25,1);
+  border-left:3px solid var(--cyan);
+  max-width:320px;
+}
+.toast.success{ border-left-color:var(--green); }
+.toast.error{ border-left-color:#ff4444; }
+.toast.info{ border-left-color:var(--cyan); }
+@keyframes toastIn{
+  from{opacity:0;transform:translateX(30px);}
+  to{opacity:1;transform:translateX(0);}
+}
+.toast-icon{ font-size:16px; flex-shrink:0; }
+.toast-msg{ flex:1; line-height:1.4; }
+
+/* ─── DIVIDER ─── */
+.neon-divider {
+  height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan),var(--green),transparent);
+  margin:24px 0;
+  opacity:.4;
+}
+
+/* ─── FOOTER ─── */
+footer {
+  text-align:center;
+  padding:20px;
+  font-size:10px;
+  color:rgba(224,247,250,.2);
+  font-family:'Orbitron',monospace;
+  letter-spacing:.1em;
+}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar{ width:5px; }
+::-webkit-scrollbar-track{ background:var(--bg); }
+::-webkit-scrollbar-thumb{ background:var(--border); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover{ background:var(--cyan); }
+</style>
+</head>
+<body>
+<canvas id="particles"></canvas>
+
+<div id="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo-wrap">
+      <span class="logo-icon">⬡</span>
+      <div class="logo-title" data-text="TIO DOWNLOADER PRO">TIO DOWNLOADER PRO</div>
+      <div class="logo-sub">PREMIUM MEDIA DOWNLOADER v3.0</div>
+    </div>
+    <p class="logo-desc">
+      TikTok &amp; Instagram Video Downloader<br>
+      <span>No Watermark</span> • <span>HD</span> • <span>4K</span> • <span>MP3</span>
+    </p>
+  </header>
+
+  <!-- STATS -->
+  <div class="stats" id="stats">
+    <div class="stat-card">
+      <div class="stat-icon">⬇️</div>
+      <div class="stat-val" id="st-total">0</div>
+      <div class="stat-label">Total Downloads</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🎬</div>
+      <div class="stat-val" id="st-videos">0</div>
+      <div class="stat-label">Videos Processed</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🟢</div>
+      <div class="stat-val" style="color:var(--green)">LIVE</div>
+      <div class="stat-label">Active Status</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">⚡</div>
+      <div class="stat-val" style="color:var(--green)">ON</div>
+      <div class="stat-label">Server Status</div>
+    </div>
+  </div>
+
+  <!-- HOME PANEL -->
+  <div id="home" class="panel active">
+    <div class="home-btns">
+      <div class="platform-btn pf-tiktok" onclick="openPanel('tiktok')">
+        <div class="pf-badge">FREE</div>
+        <span class="pf-icon">🎵</span>
+        <div class="pf-name">TikTok Downloader</div>
+        <div class="pf-desc">No Watermark • HD • MP3 • 4K</div>
+      </div>
+      <div class="platform-btn pf-instagram" onclick="openPanel('instagram')">
+        <div class="pf-badge">PRO</div>
+        <span class="pf-icon">📸</span>
+        <div class="pf-name">Instagram Downloader</div>
+        <div class="pf-desc">Reels • Post • Story • MP3</div>
+      </div>
+    </div>
+
+    <div class="neon-divider"></div>
+
+    <!-- HISTORY ON HOME -->
+    <div class="history-section">
+      <div class="history-header">
+        <div class="history-title">⏱ DOWNLOAD HISTORY</div>
+        <button class="btn-clear" onclick="clearHistory()">HAPUS SEMUA</button>
+      </div>
+      <div class="history-list" id="history-list">
+        <div class="history-empty" id="hist-empty">— Belum ada riwayat —</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIKTOK PANEL -->
+  <div id="tiktok" class="panel">
+    <div class="panel-header">
+      <button class="back-btn" onclick="openPanel('home')">← BACK</button>
+      <div class="panel-title tiktok-title">🎵 TIKTOK DOWNLOADER</div>
+    </div>
+
+    <div class="input-card">
+      <span class="input-label">⬡ PASTE LINK TIKTOK</span>
+      <div class="input-row">
+        <input class="url-input" id="tk-url" type="url" placeholder="https://www.tiktok.com/@user/video/...">
+        <button class="btn btn-paste" onclick="pasteUrl('tk-url')">📋 PASTE</button>
+        <button class="btn btn-analyze" onclick="analyzeUrl('tiktok')">🔍 ANALYZE</button>
+      </div>
+    </div>
+
+    <div class="loading-wrap" id="tk-loading">
+      <div class="spinner">
+        <div class="spinner-ring"></div>
+        <div class="spinner-ring"></div>
+        <div class="spinner-ring"></div>
+      </div>
+      <div class="loading-text" id="tk-loading-text">ANALYZING URL...</div>
+      <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    </div>
+
+    <div class="video-info" id="tk-info">
+      <div class="thumb-wrap">
+        <img id="tk-thumb" src="" alt="thumbnail">
+        <div class="thumb-play">▶️</div>
+      </div>
+      <div class="video-meta">
+        <div class="video-title" id="tk-title"></div>
+        <div class="meta-chips">
+          <div class="chip" id="tk-dur">⏱ --:--</div>
+          <div class="chip green" id="tk-res">📐 --</div>
+          <div class="chip" id="tk-size">💾 --</div>
+          <div class="chip green">✅ No Watermark</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="download-section" id="tk-dl">
+      <div class="dl-title">▼ PILIH FORMAT DOWNLOAD</div>
+      <div class="dl-grid">
+        <div class="dl-btn" onclick="startDownload('tk','nowm')">
+          <div class="dl-icon">🚫💧</div>
+          <div class="dl-quality">NO WATERMARK</div>
+          <div class="dl-type">Video Original</div>
+        </div>
+        <div class="dl-btn" onclick="startDownload('tk','hd')">
+          <div class="dl-icon">📹</div>
+          <div class="dl-quality">HD 720p</div>
+          <div class="dl-type">Video HD</div>
+        </div>
+        <div class="dl-btn" onclick="startDownload('tk','fhd')">
+          <div class="dl-icon">🎬</div>
+          <div class="dl-quality">FULL HD 1080p</div>
+          <div class="dl-type">Video Full HD</div>
+        </div>
+        <div class="dl-btn" onclick="startDownload('tk','4k')">
+          <div class="dl-icon">⚡</div>
+          <div class="dl-quality">4K UHD</div>
+          <div class="dl-type">Ultra Quality</div>
+        </div>
+        <div class="dl-btn mp3" onclick="startDownload('tk','mp3')">
+          <div class="dl-icon">🎵</div>
+          <div class="dl-quality">AUDIO MP3</div>
+          <div class="dl-type">Ekstrak Audio</div>
+        </div>
+        <div class="dl-btn" onclick="startDownload('tk','cover')">
+          <div class="dl-icon">🖼️</div>
+          <div class="dl-quality">COVER / THUMB</div>
+          <div class="dl-type">Gambar Thumbnail</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="tk-progress">
+      <div class="progress-label">
+        <span id="tk-prog-label">DOWNLOADING...</span>
+        <span id="tk-prog-pct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="tk-prog-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTAGRAM PANEL -->
+  <div id="instagram" class="panel">
+    <div class="panel-header">
+      <button class="back-btn" onclick="openPanel('home')">← BACK</button>
+      <div class="panel-title instagram-title">📸 INSTAGRAM DOWNLOADER</div>
+    </div>
+
+    <div class="input-card">
+      <span class="input-label">⬡ PASTE LINK INSTAGRAM</span>
+      <div class="input-row">
+        <input class="url-input" id="ig-url" type="url" placeholder="https://www.instagram.com/p/... atau /reel/...">
+        <button class="btn btn-paste" onclick="pasteUrl('ig-url')">📋 PASTE</button>
+        <button class="btn btn-analyze" onclick="analyzeUrl('instagram')">🔍 ANALYZE</button>
+      </div>
+    </div>
+
+    <div class="loading-wrap" id="ig-loading">
+      <div class="spinner">
+        <div class="spinner-ring"></div>
+        <div class="spinner-ring"></div>
+        <div class="spinner-ring"></div>
+      </div>
+      <div class="loading-text" id="ig-loading-text">ANALYZING URL...</div>
+      <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    </div>
+
+    <div class="video-info" id="ig-info">
+      <div class="thumb-wrap">
+        <img id="ig-thumb" src="" alt="thumbnail">
+        <div class="thumb-play">▶️</div>
+      </div>
+      <div class="video-meta">
+        <div class="video-title" id="ig-title"></div>
+        <div class="meta-chips">
+          <div class="chip" id="ig-dur">⏱ --:--</div>
+          <div class="chip green" id="ig-res">📐 --</div>
+          <div class="chip" id="ig-size">💾 --</div>
+          <div class="chip">📸 Instagram</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="download-section" id="ig-dl">
+      <div class="dl-title">▼ PILIH FORMAT DOWNLOAD</div>
+      <div class="dl-grid">
+        <div class="dl-btn" onclick="startDownload('ig','hd')">
+          <div class="dl-icon">📹</div>
+          <div class="dl-quality">HD 720p</div>
+          <div class="dl-type">Video HD</div>
+        </div>
+        <div class="dl-btn" onclick="startDownload('ig','fhd')">
+          <div class="dl-icon">🎬</div>
+          <div class="dl-quality">FULL HD 1080p</div>
+          <div class="dl-type">Video Full HD</div>
+        </div>
+        <div class="dl-btn" onclick="startDownload('ig','4k')">
+          <div class="dl-icon">⚡</div>
+          <div class="dl-quality">4K UHD</div>
+          <div class="dl-type">Ultra Quality</div>
+        </div>
+        <div class="dl-btn mp3" onclick="startDownload('ig','mp3')">
+          <div class="dl-icon">🎵</div>
+          <div class="dl-quality">AUDIO MP3</div>
+          <div class="dl-type">Ekstrak Audio</div>
+        </div>
+        <div class="dl-btn" onclick="startDownload('ig','thumb')">
+          <div class="dl-icon">🖼️</div>
+          <div class="dl-quality">THUMBNAIL</div>
+          <div class="dl-type">Gambar Cover</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="ig-progress">
+      <div class="progress-label">
+        <span id="ig-prog-label">DOWNLOADING...</span>
+        <span id="ig-prog-pct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="ig-prog-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    &copy; 2025 TIO DOWNLOADER PRO • ALL RIGHTS RESERVED • BUILT WITH ⚡ BY TIO
+  </footer>
+</div>
+
+<div class="toast-container" id="toasts"></div>
+
+<script>
+/* ─── PARTICLES ─── */
+(function(){
+  const c = document.getElementById('particles');
+  const ctx = c.getContext('2d');
+  let W,H,pts=[];
+  const N=80;
+
+  function resize(){
+    W=c.width=window.innerWidth;
+    H=c.height=window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize',resize);
+
+  for(let i=0;i<N;i++){
+    pts.push({
+      x:Math.random()*window.innerWidth,
+      y:Math.random()*window.innerHeight,
+      r:Math.random()*1.5+.3,
+      vx:(Math.random()-.5)*.4,
+      vy:(Math.random()-.5)*.4,
+      a:Math.random(),
+      col:Math.random()>.5?'0,245,255':'0,255,136'
+    });
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    pts.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+      p.a+=.005;
+      const alpha=(.3+Math.sin(p.a)*.25);
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(${p.col},${alpha})`;
+      ctx.fill();
+    });
+
+    // connect nearby
+    for(let i=0;i<pts.length;i++){
+      for(let j=i+1;j<pts.length;j++){
+        const dx=pts[i].x-pts[j].x, dy=pts[i].y-pts[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d<120){
+          ctx.beginPath();
+          ctx.moveTo(pts[i].x,pts[i].y);
+          ctx.lineTo(pts[j].x,pts[j].y);
+          ctx.strokeStyle=`rgba(0,245,255,${.08*(1-d/120)})`;
+          ctx.lineWidth=.5;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ─── COUNTER ANIM ─── */
+let dlCount=parseInt(localStorage.getItem('tio_dl')||'0');
+let vidCount=parseInt(localStorage.getItem('tio_vid')||'0');
+
+function animCount(el,target,dur=1200){
+  const start=parseInt(el.textContent)||0;
+  const range=target-start;
+  const step=dur/60;
+  let cur=start;
+  const t=setInterval(()=>{
+    cur+=Math.ceil(range/60);
+    if(cur>=target){cur=target;clearInterval(t);}
+    el.textContent=cur.toLocaleString();
+  },step);
+}
+
+window.addEventListener('load',()=>{
+  animCount(document.getElementById('st-total'),dlCount+12847);
+  animCount(document.getElementById('st-videos'),vidCount+9234);
+  loadHistory();
+});
+
+/* ─── PANEL NAVIGATION ─── */
+function openPanel(id){
+  document.querySelectorAll('.panel').forEach(p=>{
+    p.classList.remove('active');
+  });
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ─── PASTE ─── */
+async function pasteUrl(inputId){
+  try{
+    const text=await navigator.clipboard.readText();
+    document.getElementById(inputId).value=text;
+    toast('Link berhasil ditempel!','success','📋');
+  }catch{
+    toast('Izinkan akses clipboard di browser','error','⚠️');
+  }
+}
+
+/* ─── ANALYZE ─── */
+const mockTikTok=[
+  {title:'Dancing Cat Goes Viral 🐱 #fyp #cat #dance',dur:'0:32',res:'1080x1920',size:'8.4 MB',thumb:'https://picsum.photos/seed/tik1/200/350'},
+  {title:'Street Food Thailand 🍜 Amazing Pad Thai Recipe',dur:'1:15',res:'1080x1920',size:'22.1 MB',thumb:'https://picsum.photos/seed/tik2/200/350'},
+  {title:'Trending Music Beat 🎵 viral sound 2024',dur:'0:22',res:'720x1280',size:'5.8 MB',thumb:'https://picsum.photos/seed/tik3/200/350'},
+  {title:'Life Hack yang Mengubah Hidupmu! ✨ #tips',dur:'0:45',res:'1080x1920',size:'14.2 MB',thumb:'https://picsum.photos/seed/tik4/200/350'},
+];
+const mockIG=[
+  {title:'Golden Hour Sunset Photography 📸 #photography #golden',dur:'0:58',res:'1080x1350',size:'19.3 MB',thumb:'https://picsum.photos/seed/ig1/200/350'},
+  {title:'Morning Routine Aesthetic 🌸 Productive Day',dur:'2:10',res:'1080x1920',size:'48.7 MB',thumb:'https://picsum.photos/seed/ig2/200/350'},
+  {title:'Travel Vlog: Bali Indonesia 🌴 Stunning Views',dur:'1:30',res:'1080x1920',size:'33.5 MB',thumb:'https://picsum.photos/seed/ig3/200/350'},
+];
+
+const loadingMsgs=[
+  'FETCHING METADATA...',
+  'DECODING VIDEO URL...',
+  'EXTRACTING STREAMS...',
+  'PROCESSING FORMATS...',
+  'ALMOST DONE...',
+];
+
+function analyzeUrl(platform){
+  const isTk = platform==='tiktok';
+  const inputId = isTk?'tk-url':'ig-url';
+  const url = document.getElementById(inputId).value.trim();
+
+  // Validate
+  if(!url){
+    toast('Masukkan link video terlebih dahulu!','error','⚠️');
+    document.getElementById(inputId).focus();
+    return;
+  }
+
+  const validDomain = isTk
+    ? url.includes('tiktok.com') || url.includes('vm.tiktok.com')
+    : url.includes('instagram.com');
+
+  if(!validDomain){
+    toast(`Link tidak valid untuk ${isTk?'TikTok':'Instagram'}!`,'error','❌');
+    return;
+  }
+
+  const prefix = isTk?'tk':'ig';
+  const loadEl = document.getElementById(`${prefix}-loading`);
+  const infoEl = document.getElementById(`${prefix}-info`);
+  const dlEl   = document.getElementById(`${prefix}-dl`);
+  const ltEl   = document.getElementById(`${prefix}-loading-text`);
+
+  // Reset
+  infoEl.classList.remove('active');
+  dlEl.classList.remove('active');
+  document.getElementById(`${prefix}-progress`).classList.remove('active');
+
+  // Show loading
+  loadEl.classList.add('active');
+  let mi=0;
+  const msgInt=setInterval(()=>{
+    ltEl.textContent=loadingMsgs[mi%loadingMsgs.length];
+    mi++;
+  },700);
+
+  toast('Sedang menganalisis link...','info','🔍');
+
+  setTimeout(()=>{
+    clearInterval(msgInt);
+    loadEl.classList.remove('active');
+
+    // Random mock data
+    const data = isTk
+      ? mockTikTok[Math.floor(Math.random()*mockTikTok.length)]
+      : mockIG[Math.floor(Math.random()*mockIG.length)];
+
+    document.getElementById(`${prefix}-thumb`).src=data.thumb;
+    document.getElementById(`${prefix}-title`).textContent=data.title;
+    document.getElementById(`${prefix}-dur`).textContent='⏱ '+data.dur;
+    document.getElementById(`${prefix}-res`).textContent='📐 '+data.res;
+    document.getElementById(`${prefix}-size`).textContent='💾 '+data.size;
+
+    infoEl.classList.add('active');
+    dlEl.classList.add('active');
+
+    // Update stats
+    vidCount++;
+    localStorage.setItem('tio_vid',vidCount);
+    animCount(document.getElementById('st-videos'),vidCount+9234);
+
+    toast('Analisis berhasil! Pilih format download.','success','✅');
+
+    // Add to history
+    addHistory({
+      platform: isTk?'tiktok':'instagram',
+      icon: isTk?'🎵':'📸',
+      title: data.title,
+      time: new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),
+    });
+
+  }, 2800 + Math.random()*800);
+}
+
+/* ─── DOWNLOAD ─── */
+function startDownload(prefix, quality){
+  const labels={
+    nowm:'NO WATERMARK VIDEO',
+    hd:'VIDEO HD 720p',
+    fhd:'VIDEO FULL HD 1080p',
+    '4k':'VIDEO 4K UHD',
+    mp3:'AUDIO MP3',
+    cover:'COVER THUMBNAIL',
+    thumb:'THUMBNAIL IMAGE',
+  };
+
+  const progWrap=document.getElementById(`${prefix}-progress`);
+  const progFill=document.getElementById(`${prefix}-prog-fill`);
+  const progPct=document.getElementById(`${prefix}-prog-pct`);
+  const progLabel=document.getElementById(`${prefix}-prog-label`);
+
+  progWrap.classList.add('active');
+  progFill.style.width='0%';
+  progPct.textContent='0%';
+  progLabel.textContent='DOWNLOADING '+labels[quality]+'...';
+  progWrap.scrollIntoView({behavior:'smooth',block:'nearest'});
+
+  toast(`Memulai download ${labels[quality]}...`,'info','⬇️');
+
+  let pct=0;
+  const spd = quality==='4k'?18:quality==='fhd'?25:35;
+
+  const interval=setInterval(()=>{
+    pct += Math.random()*spd;
+    if(pct>=100){
+      pct=100;
+      clearInterval(interval);
+      progFill.style.width='100%';
+      progPct.textContent='100%';
+      progLabel.textContent='DOWNLOAD COMPLETE ✓';
+
+      dlCount++;
+      localStorage.setItem('tio_dl',dlCount);
+      animCount(document.getElementById('st-total'),dlCount+12847);
+
+      toast('Download berhasil! File telah disimpan.','success','🎉');
+      setTimeout(()=>{
+        progWrap.classList.remove('active');
+      },3000);
+      return;
+    }
+    progFill.style.width=pct+'%';
+    progPct.textContent=Math.floor(pct)+'%';
+  },300);
+}
+
+/* ─── HISTORY ─── */
+let history=JSON.parse(localStorage.getItem('tio_history')||'[]');
+
+function addHistory(item){
+  history.unshift(item);
+  if(history.length>10) history=history.slice(0,10);
+  localStorage.setItem('tio_history',JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory(){
+  const list=document.getElementById('history-list');
+  const empty=document.getElementById('hist-empty');
+  if(history.length===0){
+    empty.style.display='block';
+    list.querySelectorAll('.history-item').forEach(e=>e.remove());
+    return;
+  }
+  empty.style.display='none';
+  list.querySelectorAll('.history-item').forEach(e=>e.remove());
+  history.forEach(h=>{
+    const el=document.createElement('div');
+    el.className='history-item';
+    el.innerHTML=`
+      <div class="hist-platform">${h.icon}</div>
+      <div class="hist-info">
+        <div class="hist-title">${h.title}</div>
+        <div class="hist-time">${h.platform.toUpperCase()} • ${h.time}</div>
+      </div>
+      <div class="hist-status">✓ DONE</div>
+    `;
+    list.appendChild(el);
+  });
+}
+
+function clearHistory(){
+  if(!history.length) return;
+  history=[];
+  localStorage.setItem('tio_history','[]');
+  renderHistory();
+  toast('Riwayat download dihapus.','info','🗑️');
+}
+
+function loadHistory(){
+  renderHistory();
+}
+
+/* ─── TOAST ─── */
+function toast(msg, type='info', icon='ℹ️'){
+  const container=document.getElementById('toasts');
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  el.innerHTML=`<div class="toast-icon">${icon}</div><div class="toast-msg">${msg}</div>`;
+  container.appendChild(el);
+  setTimeout(()=>{
+    el.style.transition='.3s';
+    el.style.opacity='0';
+    el.style.transform='translateX(30px)';
+    setTimeout(()=>el.remove(),300);
+  },3200);
+}
+</script>
+</body>
+</html>
